@@ -1,4 +1,4 @@
-# app.py
+# app.py (Versión Corregida)
 
 import streamlit as st
 import matplotlib.pyplot as plt
@@ -7,22 +7,19 @@ import numpy as np
 import matplotlib.patches as patches
 
 # --- Configuración de la Página ---
-# Esto debe ser lo primero que se ejecuta en tu script
 st.set_page_config(
     page_title="Dashboard de Eficiencia Vehicular",
     page_icon="🚗",
-    layout="wide"
+    layout="wide",
+    initial_sidebar_state="expanded" # Asegura que la barra lateral esté abierta
 )
 
 # --- Título Principal ---
 st.title("Dashboard de Eficiencia Vehicular")
+st.markdown("Utilice los parámetros en la barra lateral para analizar los costos y rendimientos.")
 
 # --- Barra Lateral con los Controles Interactivos ---
-# En Streamlit, los controles suelen ir en una barra lateral (sidebar)
 st.sidebar.header("Parámetros del Viaje")
-
-# --- Controles de Streamlit ---
-# En lugar de ipywidgets, usamos los componentes de Streamlit (st.slider, st.selectbox)
 
 # Precios
 st.sidebar.subheader("Precios por Unidad")
@@ -38,7 +35,7 @@ rendimiento_gnv = st.sidebar.slider('Rend. GNV (km/m³)', 8.0, 25.0, 12.5, 0.5)
 rendimiento_glp = st.sidebar.slider('Rend. GLP (km/galón)', 20.0, 50.0, 35.0, 1.0)
 rendimiento_gasol = st.sidebar.slider('Rend. Gasolina (km/galón)', 25.0, 60.0, 40.0, 1.0)
 
-st.sidebar.divider() # Un separador visual
+st.sidebar.divider()
 
 # Controles resaltados
 km_recorridos = st.sidebar.slider('Distancia del Viaje (km)', 50, 1000, 350, 10)
@@ -47,7 +44,7 @@ base_comparacion = st.sidebar.selectbox(
     ('Gasolina', 'GLP', 'GNV', 'BEV')
 )
 
-# --- Lógica y Cálculos (Esta parte es casi idéntica a tu código original) ---
+# --- Lógica y Cálculos ---
 costos = {
     'BEV': km_recorridos * (rendimiento_bev / 100) * tarifa_electrica,
     'GNV': km_recorridos * (1 / rendimiento_gnv) * precio_gnv,
@@ -56,64 +53,58 @@ costos = {
 }
 colors_pro = {'BEV':'#0077b6', 'GNV':'#00b4d8', 'GLP':'#fca311', 'Gasolina':'#e74c3c'}
 
-# --- Visualizaciones en la Página Principal ---
-
-# Dividimos la página en dos columnas para los gráficos principales
-col1, col2 = st.columns([1, 1.2]) # La segunda columna es un poco más ancha
+# --- Contenedor Principal para las Visualizaciones ---
+st.header(f'Análisis de Costos para un Viaje de {km_recorridos} km')
+st.divider()
 
 # --- GRÁFICO PRINCIPAL: Costo Total del Viaje ---
-with col1:
-    st.subheader(f'Ranking de Costo para {km_recorridos} km')
-    fig1, ax1 = plt.subplots(figsize=(6, 4)) # Tamaño ajustado
-    
-    sorted_costos = sorted(costos.items(), key=lambda item: item[1])
-    labels_main = [c[0] for c in sorted_costos]
-    costs_total_main = [c[1] for c in sorted_costos]
-    bar_colors = [colors_pro[label] for label in labels_main]
+st.subheader('Ranking de Costo Total')
+fig1, ax1 = plt.subplots(figsize=(10, 4)) # Más ancho para aprovechar el espacio
+sorted_costos = sorted(costos.items(), key=lambda item: item[1])
+labels_main = [c[0] for c in sorted_costos]
+costs_total_main = [c[1] for c in sorted_costos]
+bar_colors = [colors_pro[label] for label in labels_main]
 
-    bars1 = ax1.barh(labels_main, costs_total_main, color=bar_colors, alpha=0.9)
-    ax1.set_xlabel('Costo Total (Soles)', fontsize=10)
-    ax1.spines['top'].set_visible(False); ax1.spines['right'].set_visible(False)
-    ax1.tick_params(axis='x', labelsize=8)
+bars1 = ax1.barh(labels_main, costs_total_main, color=bar_colors, alpha=0.9)
+ax1.set_xlabel('Costo Total (Soles)', fontsize=12)
+ax1.spines['top'].set_visible(False); ax1.spines['right'].set_visible(False)
+ax1.tick_params(axis='x', labelsize=10)
+ax1.tick_params(axis='y', labelsize=11)
 
-    for bar in bars1:
-        xval = bar.get_width()
-        ax1.text(xval + (max(costs_total_main)*0.015), bar.get_y() + bar.get_height()/2, f'S/ {xval:.2f}', va='center', fontsize=9, fontweight='bold')
-    
-    st.pyplot(fig1) # Comando para mostrar el gráfico en Streamlit
+for bar in bars1:
+    xval = bar.get_width()
+    ax1.text(xval + (max(costs_total_main)*0.015), bar.get_y() + bar.get_height()/2, f'S/ {xval:.2f}', va='center', fontsize=11, fontweight='bold')
+
+st.pyplot(fig1, use_container_width=True) # Este comando muestra el gráfico
 
 # --- GRÁFICO PROFESIONAL: Panel de Control de Rendimiento ---
-with col2:
-    st.subheader('Panel de Control por Tecnología')
-    fig2, axs = plt.subplots(1, 4, figsize=(8, 4)) # Tamaño ajustado
+st.subheader('Panel de Control por Tecnología')
+fig2, axs = plt.subplots(1, 4, figsize=(12, 3.5))
+tecnologias = {'BEV': (rendimiento_bev/100)*tarifa_electrica, 'GNV':(1/rendimiento_gnv)*precio_gnv, 'GLP':(1/rendimiento_glp)*precio_glp, 'Gasolina':(1/rendimiento_gasol)*precio_gasolina}
+costo_100km_max = max(costo * 100 for costo in tecnologias.values()) if tecnologias else 0
+
+for ax, (tech, costo_km) in zip(axs, tecnologias.items()):
+    costo_100km = costo_km * 100
+    ahorro_vs_base = (costos[base_comparacion] - costos[tech]) / costos[base_comparacion] if tech != base_comparacion else 0
+    norm_cost = costo_100km / costo_100km_max if costo_100km_max > 0 else 0
+    color_indicador = plt.cm.RdYlGn_r(norm_cost)
+
+    ax.set_xticks([]); ax.set_yticks([])
+    ax.spines[:].set_visible(False)
+    ax.add_patch(patches.FancyBboxPatch((0, 0), 1, 1, boxstyle="round,pad=0,rounding_size=0.1", facecolor='#f0f0f0', edgecolor='none', transform=ax.transAxes, zorder=-1))
     
-    costo_base_ref = costos[base_comparacion]
-    tecnologias = {'BEV': (rendimiento_bev/100)*tarifa_electrica, 'GNV':(1/rendimiento_gnv)*precio_gnv, 'GLP':(1/rendimiento_glp)*precio_glp, 'Gasolina':(1/rendimiento_gasol)*precio_gasolina}
-    costo_100km_max = max(costo * 100 for costo in tecnologias.values())
+    # Fuentes ajustadas para mejor legibilidad
+    ax.text(0.5, 0.88, tech, ha='center', va='center', fontsize=18, fontweight='bold', color=colors_pro[tech])
+    ax.text(0.5, 0.65, f'S/ {costos[tech]:.2f}', ha='center', va='center', fontsize=20, fontweight='bold')
+    ax.text(0.5, 0.55, f'Costo ({km_recorridos} km)', ha='center', va='center', fontsize=9, color='grey')
+    ax.text(0.5, 0.38, f'S/ {costo_100km:.2f}', ha='center', va='center', fontsize=14, fontweight='bold')
+    ax.text(0.5, 0.30, 'Costo / 100 km', ha='center', va='center', fontsize=9, color='grey')
+    ahorro_color = '#2ecc71' if ahorro_vs_base > 0 else ('#e74c3c' if ahorro_vs_base < 0 else 'black')
+    ax.text(0.5, 0.15, f'{ahorro_vs_base:.0%}', ha='center', va='center', fontsize=15, fontweight='bold', color=ahorro_color)
+    ax.text(0.5, 0.08, f'Ahorro vs {base_comparacion}', ha='center', va='center', fontsize=9, color='grey')
+    ax.add_patch(patches.Circle((0.15, 0.88), 0.07, facecolor=color_indicador, transform=ax.transAxes))
 
-    for ax, (tech, costo_km) in zip(axs, tecnologias.items()):
-        costo_100km = costo_km * 100
-        ahorro_vs_base = (costos[base_comparacion] - costos[tech]) / costos[base_comparacion] if tech != base_comparacion else 0
-        norm_cost = costo_100km / costo_100km_max
-        color_indicador = plt.cm.RdYlGn_r(norm_cost)
-
-        ax.set_xticks([]); ax.set_yticks([])
-        ax.spines['top'].set_visible(False); ax.spines['right'].set_visible(False)
-        ax.spines['left'].set_visible(False); ax.spines['bottom'].set_visible(False)
-        
-        ax.add_patch(patches.FancyBboxPatch((0, 0), 1, 1, boxstyle="round,pad=0,rounding_size=0.1", facecolor='#f0f0f0', edgecolor='none', transform=ax.transAxes, zorder=-1))
-        
-        ax.text(0.5, 0.88, tech, ha='center', va='center', fontsize=12, fontweight='bold', color=colors_pro[tech])
-        ax.text(0.5, 0.65, f'S/ {costos[tech]:.2f}', ha='center', va='center', fontsize=13, fontweight='bold')
-        ax.text(0.5, 0.55, f'Costo ({km_recorridos} km)', ha='center', va='center', fontsize=7, color='grey')
-        ax.text(0.5, 0.38, f'S/ {costo_100km:.2f}', ha='center', va='center', fontsize=10, fontweight='bold')
-        ax.text(0.5, 0.30, 'Costo / 100 km', ha='center', va='center', fontsize=7, color='grey')
-        ahorro_color = '#2ecc71' if ahorro_vs_base > 0 else ('#e74c3c' if ahorro_vs_base < 0 else 'black')
-        ax.text(0.5, 0.15, f'{ahorro_vs_base:.0%}', ha='center', va='center', fontsize=10, fontweight='bold', color=ahorro_color)
-        ax.text(0.5, 0.08, f'Ahorro vs {base_comparacion}', ha='center', va='center', fontsize=7, color='grey')
-        ax.add_patch(patches.Circle((0.15, 0.88), 0.07, facecolor=color_indicador, transform=ax.transAxes))
-
-    st.pyplot(fig2)
+st.pyplot(fig2, use_container_width=True)
 
 st.divider()
 
